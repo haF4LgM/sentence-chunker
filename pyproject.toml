@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sentence-chunker"
+version = "0.1.0"
+description = "Sentence-aware chunking for long text files"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "haF4LgM" }]
+license = { text = "MIT" }
+
+[project.scripts]
+chunker = "chunker:main"
+
+[tool.setuptools]
+py-modules = ["chunker"]
