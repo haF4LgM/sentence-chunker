@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import argparse
+import json
 import re
+import sys
 from dataclasses import asdict, dataclass
+from pathlib import Path
 
 BOUNDARY = re.compile(r'[.!?](?=\s)')
 
@@ -137,3 +141,54 @@ def _overlap_cursor(spans, first, last, overlap):
         index -= 1
         covered += spans[index][1] - spans[index][0] + 1
     return index
+
+
+def read_text(path):
+    '''Read from a file path, or from stdin when path is None or a dash.'''
+    if path in (None, '-'):
+        return sys.stdin.read()
+    return Path(path).read_text(encoding='utf-8')
+
+
+def render_plain(chunks):
+    return '\n\n'.join(chunk.text for chunk in chunks)
+
+
+def render_json(chunks):
+    return json.dumps([chunk.as_dict() for chunk in chunks], indent=2, ensure_ascii=False)
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(
+        prog='chunker',
+        description='Split text into overlapping chunks on sentence boundaries.',
+    )
+    parser.add_argument('path', nargs='?', help='file to read, or - for stdin')
+    parser.add_argument('--size', type=int, default=1200, help='maximum characters per chunk')
+    parser.add_argument('--overlap', type=int, default=150, help='characters shared between chunks')
+    parser.add_argument('--json', action='store_true', dest='as_json', help='emit JSON records')
+    parser.add_argument('--output', type=Path, help='write results to this file')
+    return parser
+
+
+def main(argv=None):
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        chunks = chunk_text(read_text(args.path), size=args.size, overlap=args.overlap)
+    except ValueError as exc:
+        print(f'chunker: {exc}', file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print(f'chunker: {exc}', file=sys.stderr)
+        return 1
+    payload = render_json(chunks) if args.as_json else render_plain(chunks)
+    if args.output is not None:
+        args.output.write_text(payload + '\n', encoding='utf-8')
+    else:
+        print(payload)
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
